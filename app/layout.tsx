@@ -1,18 +1,30 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
-import Header from "@/components/Header";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
+import type { Metadata } from 'next';
+import { Manrope, Noto_Serif_Bengali } from 'next/font/google';
+import 'katex/dist/katex.min.css';
+import './globals.css';
+import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
 
 export const metadata: Metadata = {
-  title: "OCLB — Open Curriculum Library of Bangladesh",
+  title: 'OCLB | Open Curriculum Library Bangladesh',
   description:
-    "A free, open knowledge vault for the NCTB curriculum of Bangladesh. Browse topics, study articles, and practice problems.",
+    'Wikipedia-like open learning platform for Bangladesh national curriculum students with community contributions and AI support.',
+  icons: {
+    icon: '/icon.png',
+  },
 };
+
+export const dynamic = 'force-dynamic';
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  variable: '--font-manrope',
+});
+
+const notoSerifBengali = Noto_Serif_Bengali({
+  subsets: ['bengali', 'latin'],
+  variable: '--font-noto-serif-bengali',
+});
 
 export default function RootLayout({
   children,
@@ -21,18 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className={inter.variable}>
-        <Header />
-        {children}
-        <footer className="site-footer">
-          OCLB — Open Curriculum Library of Bangladesh © 2026. Content based on the NCTB curriculum.
-        </footer>
+      <body className={`${manrope.variable} ${notoSerifBengali.variable}`}>
+        <SiteHeader />
+        <main className="app-main">{children}</main>
+        <SiteFooter />
       </body>
     </html>
   );
