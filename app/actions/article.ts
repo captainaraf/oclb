@@ -295,3 +295,72 @@ export async function submitNewCurriculumItem(formData: FormData) {
   revalidatePath('/admin');
   redirect(canDirectEdit ? redirectUrl : `${redirectUrl}?submitted=1`);
 }
+
+export async function createTopicProposal(formData: FormData) {
+  const chapterId = String(formData.get('chapterId') ?? '');
+  const chapterSlug = String(formData.get('chapterSlug') ?? '');
+  const title = String(formData.get('title') ?? '');
+  const slug = String(formData.get('slug') ?? '');
+  const topicNo = Number(formData.get('topicNo') ?? 1);
+  const summary = String(formData.get('summary') ?? '') || null;
+
+  const redirectUrl = `/chapter/${chapterSlug}`;
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect(`/auth/signin?next=${redirectUrl}`);
+  }
+
+  const { data: canDirectEditData } = await supabase.rpc('can_direct_edit', {
+    p_user: user.id,
+  });
+  const canDirectEdit = Boolean(canDirectEditData);
+
+  if (canDirectEdit) {
+    const { error } = await supabase
+      .from('curriculum_topics')
+      .insert({
+        chapter_id: chapterId,
+        slug,
+        title,
+        topic_no: topicNo,
+        summary,
+      })
+      .select('id')
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    await supabase.rpc('add_reputation', {
+      p_user: user.id,
+      p_actor: user.id,
+      p_delta: 30,
+      p_reason: 'Direct topic creation',
+    });
+  } else {
+    await supabase.from('change_proposals').insert({
+      proposer_id: user.id,
+      chapter_id: chapterId,
+      target_type: 'topic',
+      action_type: 'curriculum_edit',
+      reason: `New topic: ${title}`,
+      proposed_payload: {
+        chapter_id: chapterId,
+        slug,
+        title,
+        topic_no: topicNo,
+        summary,
+      },
+      status: 'pending',
+    });
+  }
+
+  revalidatePath(redirectUrl);
+  revalidatePath('/browse');
+  revalidatePath('/admin');
+  redirect(canDirectEdit ? redirectUrl : `${redirectUrl}?submitted=1`);
+}
