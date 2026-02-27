@@ -38,15 +38,22 @@ export default function ArticleEditorPanel({
     return 'Propose Update';
   }, [actionType, canDirectEdit]);
 
-  if (!isAuthenticated) {
-    return <p className="notice">Login with Google to propose edits or create content.</p>;
-  }
+  const handleToggle = () => {
+    if (!isAuthenticated) {
+      if (confirm('Authentication required to contribute. Sign in with Google now?')) {
+        const nextUrl = window.location.pathname;
+        window.location.href = `/auth/signin?next=${encodeURIComponent(nextUrl)}`;
+      }
+      return;
+    }
+    setOpen((v) => !v);
+  };
 
   return (
     <section className="editor-panel card">
       <div className="card-head">
         <h3>Contribute</h3>
-        <button className="btn btn-secondary" onClick={() => setOpen((v) => !v)} type="button">
+        <button className="btn btn-secondary" onClick={handleToggle} type="button">
           {open ? 'Close' : canDirectEdit ? 'Edit Directly' : 'Propose Change'}
         </button>
       </div>

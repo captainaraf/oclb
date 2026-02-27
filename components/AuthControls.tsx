@@ -17,10 +17,13 @@ export default function AuthControls({ isAuthenticated, userName }: Props) {
 
   async function signInWithGoogle() {
     setLoading(true);
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next') || '/';
+
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${env.appUrl}/auth/callback`,
+        redirectTo: `${env.appUrl}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
   }

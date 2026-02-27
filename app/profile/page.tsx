@@ -17,10 +17,10 @@ interface ProposalEntry {
   topic: { slug: string; title: string } | { slug: string; title: string }[] | null;
 }
 
-interface SuggestionEntry {
+interface FeedbackEntry {
   id: string;
   title: string;
-  suggestion_type: 'feature' | 'improvement' | 'bug' | 'content' | 'other';
+  feedback_type: 'feature' | 'improvement' | 'bug' | 'content' | 'other';
   status: 'open' | 'in_review' | 'planned' | 'completed' | 'rejected';
   created_at: string;
 }
@@ -35,7 +35,7 @@ export default async function ProfilePage() {
     redirect('/auth/signin?next=/profile');
   }
 
-  const [{ data: profile }, { data: revisions }, { data: proposals }, { data: repEvents }, { data: suggestions }] = await Promise.all([
+  const [{ data: profile }, { data: revisions }, { data: proposals }, { data: repEvents }, { data: feedback }] = await Promise.all([
     supabase
       .from('user_profiles')
       .select('id, full_name, avatar_url, reputation, role, bio, created_at')
@@ -60,8 +60,8 @@ export default async function ProfilePage() {
       .order('created_at', { ascending: false })
       .limit(30),
     supabase
-      .from('product_suggestions')
-      .select('id, title, suggestion_type, status, created_at')
+      .from('community_feedback')
+      .select('id, title, feedback_type, status, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(20),
@@ -124,19 +124,19 @@ export default async function ProfilePage() {
       </section>
 
       <section className="card">
-        <h2>My Product Suggestions</h2>
-        {suggestions?.length ? (
+        <h2>My Feedback</h2>
+        {feedback?.length ? (
           <ul>
-            {(suggestions as SuggestionEntry[]).map((suggestion) => (
-              <li key={suggestion.id}>
-                {new Date(suggestion.created_at).toLocaleString()} • {suggestion.suggestion_type} • {suggestion.status} •{' '}
-                {suggestion.title}
+            {(feedback as FeedbackEntry[]).map((item) => (
+              <li key={item.id}>
+                {new Date(item.created_at).toLocaleString()} • {item.feedback_type} • {item.status} •{' '}
+                {item.title}
               </li>
             ))}
           </ul>
         ) : (
           <p className="muted">
-            No product suggestions yet. <Link href="/suggest">Submit one here</Link>.
+            No feedback submitted yet. <Link href="/feedback">Submit some here</Link>.
           </p>
         )}
       </section>

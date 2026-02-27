@@ -313,7 +313,7 @@ export async function getTopicBundle(topicSlug: string) {
 export async function getAdminDashboardData() {
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: users }, { data: pendingProposals }, { data: recentEvents }, { data: classes }, { data: groups }, { data: subjects }, { data: chapters }, { data: suggestions }] = await Promise.all([
+  const [{ data: users }, { data: pendingProposals }, { data: recentEvents }, { data: classes }, { data: groups }, { data: subjects }, { data: chapters }, { data: feedback }] = await Promise.all([
     supabase
       .from('user_profiles')
       .select('id, full_name, reputation, role, created_at')
@@ -324,12 +324,15 @@ export async function getAdminDashboardData() {
       .select(
         `
         id,
+        target_type,
         action_type,
         reason,
         created_at,
         topic_id,
+        chapter_id,
         proposer:user_profiles!change_proposals_proposer_id_fkey(id, full_name, reputation),
-        topic:curriculum_topics(id, title, slug, chapter:curriculum_chapters(id, title, slug))
+        topic:curriculum_topics(id, title, slug, chapter:curriculum_chapters(id, title, slug)),
+        chapter:curriculum_chapters!change_proposals_chapter_id_fkey(id, title, slug)
         `,
       )
       .eq('status', 'pending')
@@ -354,20 +357,20 @@ export async function getAdminDashboardData() {
       .select('id, subject_id, slug, title, chapter_no')
       .order('chapter_no', { ascending: true }),
     supabase
-      .from('product_suggestions')
+      .from('community_feedback')
       .select(
         `
         id,
         title,
         details,
-        suggestion_type,
+        feedback_type,
         status,
         priority,
         admin_note,
         created_at,
         reporter_name,
         reporter_email,
-        user:user_profiles!product_suggestions_user_id_fkey(id, full_name, reputation)
+        user:user_profiles!community_feedback_user_id_fkey(id, full_name, reputation)
         `,
       )
       .order('created_at', { ascending: false })
@@ -382,21 +385,21 @@ export async function getAdminDashboardData() {
     groups: groups ?? [],
     subjects: subjects ?? [],
     chapters: chapters ?? [],
-    suggestions: suggestions ?? [],
+    feedback: feedback ?? [],
   };
 }
 
-export async function getPublicSuggestionBoard() {
+export async function getPublicFeedbackBoard() {
   const supabase = await createSupabaseServerClient();
 
-  const { data: suggestions } = await supabase
-    .from('product_suggestions')
-    .select('id, title, details, suggestion_type, status, priority, created_at')
+  const { data: feedback } = await supabase
+    .from('community_feedback')
+    .select('id, title, details, feedback_type, status, priority, created_at')
     .in('status', ['open', 'in_review', 'planned', 'completed'])
     .order('created_at', { ascending: false })
     .limit(40);
 
-  return suggestions ?? [];
+  return feedback ?? [];
 }
 
 export async function userCanDirectEdit(userId: string) {

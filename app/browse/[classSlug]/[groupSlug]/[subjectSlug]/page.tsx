@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getSubjectBySlugs } from '@/lib/data';
+import { getSubjectBySlugs, getCurrentUserAndProfile, userCanDirectEdit } from '@/lib/data';
+import CurriculumManagementPanel from '@/components/CurriculumManagementPanel';
 
 interface Props {
   params: Promise<{ classSlug: string; groupSlug: string; subjectSlug: string }>;
@@ -50,6 +51,10 @@ export default async function SubjectPage({ params }: Props) {
   const group = Array.isArray(subject.group) ? subject.group[0] : subject.group;
   const cls = Array.isArray(group?.class) ? group.class[0] : group?.class;
 
+  const { user } = await getCurrentUserAndProfile();
+  const isAuthenticated = !!user;
+  const canDirectEdit = user ? await userCanDirectEdit(user.id) : false;
+
   return (
     <div className="page-wrap">
       <div className="breadcrumbs">
@@ -69,7 +74,25 @@ export default async function SubjectPage({ params }: Props) {
       </p>
 
       <section className="card">
-        <h2>Chapters And Topics</h2>
+        <div className="card-head" style={{ marginBottom: 16 }}>
+          <h2>Chapters And Topics</h2>
+        </div>
+
+        <CurriculumManagementPanel
+          targetType="chapter"
+          mode="create"
+          parentId={subject.id}
+          parentIdField="subject_id"
+          redirectUrl={`/browse/${classSlug}/${groupSlug}/${subjectSlug}`}
+          canDirectEdit={canDirectEdit}
+          isAuthenticated={isAuthenticated}
+          initialData={{
+            title: '',
+            slug: '',
+            chapter_no: subject.chapters.length + 1,
+            summary: ''
+          }}
+        />
         {subject.chapters.map((chapter) => (
           <div key={chapter.id} style={{ marginBottom: 16 }}>
             <p>
@@ -95,6 +118,21 @@ export default async function SubjectPage({ params }: Props) {
           </div>
         ))}
       </section>
+
+      <CurriculumManagementPanel
+        targetId={subject.id}
+        targetType="subject"
+        mode="edit"
+        redirectUrl={`/browse/${classSlug}/${groupSlug}/${subjectSlug}`}
+        canDirectEdit={canDirectEdit}
+        isAuthenticated={isAuthenticated}
+        initialData={{
+          title: subject.title,
+          slug: subject.slug,
+          sort_order: (subject as any).sort_order,
+          subject_code: (subject as any).subject_code
+        }}
+      />
     </div>
   );
 }

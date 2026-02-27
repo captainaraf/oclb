@@ -133,22 +133,30 @@ export default function AiAssistPanel({
             <textarea value={draftMarkdown} onChange={(e) => setDraftMarkdown(e.target.value)} rows={12} />
           </label>
 
-          {isAuthenticated ? (
-            <form action={submitArticleChange} className="stack-form">
-              <input type="hidden" name="topicId" value={topicId} />
-              <input type="hidden" name="topicSlug" value={topicSlug} />
-              <input type="hidden" name="hasArticle" value={String(hasArticle)} />
-              <input type="hidden" name="actionType" value={hasArticle ? 'ai_review_update' : 'create'} />
-              <input type="hidden" name="markdown" value={draftMarkdown} />
-              <input type="hidden" name="reason" value={note} />
-              <input type="hidden" name="aiAssisted" value="true" />
-              <button className="btn btn-primary" type="submit">
-                {hasArticle ? 'Submit AI Update' : 'Submit AI Draft'}
-              </button>
-            </form>
-          ) : (
-            <p className="notice">Login to submit this AI draft.</p>
-          )}
+          <form
+            action={submitArticleChange}
+            className="stack-form"
+            onSubmit={(e) => {
+              if (!isAuthenticated) {
+                e.preventDefault();
+                if (confirm('Authentication required to submit AI drafts. Sign in with Google now?')) {
+                  const nextUrl = window.location.pathname;
+                  window.location.href = `/auth/signin?next=${encodeURIComponent(nextUrl)}`;
+                }
+              }
+            }}
+          >
+            <input type="hidden" name="topicId" value={topicId} />
+            <input type="hidden" name="topicSlug" value={topicSlug} />
+            <input type="hidden" name="hasArticle" value={String(hasArticle)} />
+            <input type="hidden" name="actionType" value={hasArticle ? 'ai_review_update' : 'create'} />
+            <input type="hidden" name="markdown" value={draftMarkdown} />
+            <input type="hidden" name="reason" value={note} />
+            <input type="hidden" name="aiAssisted" value="true" />
+            <button className="btn btn-primary" type="submit">
+              {hasArticle ? 'Submit AI Update' : 'Submit AI Draft'}
+            </button>
+          </form>
         </div>
       )}
     </section>

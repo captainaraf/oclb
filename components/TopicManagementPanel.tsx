@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { submitTopicManagement } from '@/app/actions/article';
+import { submitCurriculumManagement } from '@/app/actions/article';
 
 interface Props {
     topicId: string;
@@ -26,6 +26,7 @@ export default function TopicManagementPanel({
 }: Props) {
     const [open, setOpen] = useState(false);
     const [actionType, setActionType] = useState<'edit' | 'delete'>('edit');
+    const [editData, setEditData] = useState({ title, slug: topicSlug, topicNo, summary: summary ?? '' });
 
     const submitLabel = useMemo(() => {
         if (canDirectEdit) {
@@ -34,7 +35,26 @@ export default function TopicManagementPanel({
         return actionType === 'delete' ? 'Propose Removal' : 'Propose Changes';
     }, [actionType, canDirectEdit]);
 
-    if (!isAuthenticated) return null;
+    const handleToggle = () => {
+        if (!isAuthenticated) {
+            if (confirm('Authentication required to manage curriculum. Sign in with Google now?')) {
+                const nextUrl = window.location.pathname;
+                window.location.href = `/auth/signin?next=${encodeURIComponent(nextUrl)}`;
+            }
+            return;
+        }
+        setOpen((v) => !v);
+    };
+
+    const payload = useMemo(() => {
+        if (actionType === 'delete') return {};
+        return {
+            title: editData.title,
+            slug: editData.slug,
+            topic_no: Number(editData.topicNo),
+            summary: editData.summary
+        };
+    }, [actionType, editData]);
 
     return (
         <section className="editor-panel card" style={{ borderTop: '4px solid var(--brand-faint)' }}>
@@ -43,21 +63,23 @@ export default function TopicManagementPanel({
                     <h3>Topic Management</h3>
                     <p className="muted small">Rename this topic or remove it from the curriculum.</p>
                 </div>
-                <button className="btn btn-secondary" onClick={() => setOpen((v) => !v)} type="button">
+                <button className="btn btn-secondary" onClick={handleToggle} type="button">
                     {open ? 'Close' : 'Manage Topic'}
                 </button>
             </div>
 
             {open && (
-                <form action={submitTopicManagement} className="stack-form">
-                    <input type="hidden" name="topicId" value={topicId} />
-                    <input type="hidden" name="topicSlug" value={topicSlug} />
-                    <input type="hidden" name="chapterSlug" value={chapterSlug} />
+                <form action={submitCurriculumManagement} className="stack-form">
+                    <input type="hidden" name="targetId" value={topicId} />
+                    <input type="hidden" name="targetType" value="topic" />
+                    <input type="hidden" name="actionType" value={actionType} />
+                    <input type="hidden" name="payload" value={JSON.stringify(payload)} />
+                    <input type="hidden" name="redirectUrl" value={`/topic/${topicSlug}`} />
 
                     <label>
                         Management Action
                         <select
-                            name="actionType"
+                            name="managementAction"
                             value={actionType}
                             onChange={(e) => setActionType(e.target.value as any)}
                         >
@@ -70,23 +92,47 @@ export default function TopicManagementPanel({
                         <>
                             <label>
                                 Topic Title
-                                <input name="title" defaultValue={title} required minLength={3} />
+                                <input
+                                    name="titleField"
+                                    value={editData.title}
+                                    onChange={(e) => setEditData({ ...editData, title: e.target.value })}
+                                    required
+                                    minLength={3}
+                                />
                             </label>
 
                             <label>
                                 URL Slug
-                                <input name="slug" defaultValue={topicSlug} required pattern="^[a-z0-9\-]+$" />
+                                <input
+                                    name="slugField"
+                                    value={editData.slug}
+                                    onChange={(e) => setEditData({ ...editData, slug: e.target.value })}
+                                    required
+                                    pattern="^[a-z0-9\-]+$"
+                                />
                                 <span className="muted-inline">Caution: Changing the slug will break old links.</span>
                             </label>
 
                             <label>
                                 Topic Number
-                                <input name="topicNo" type="number" defaultValue={topicNo} required min={1} />
+                                <input
+                                    name="topicNoField"
+                                    type="number"
+                                    value={editData.topicNo}
+                                    onChange={(e) => setEditData({ ...editData, topicNo: Number(e.target.value) })}
+                                    required
+                                    min={1}
+                                />
                             </label>
 
                             <label>
                                 Summary
-                                <textarea name="summary" defaultValue={summary ?? ''} rows={3} />
+                                <textarea
+                                    name="summaryField"
+                                    value={editData.summary}
+                                    onChange={(e) => setEditData({ ...editData, summary: e.target.value })}
+                                    rows={3}
+                                />
                             </label>
                         </>
                     )}

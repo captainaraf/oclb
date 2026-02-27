@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getChapterWithTopics } from '@/lib/data';
+import { getChapterWithTopics, getCurrentUserAndProfile, userCanDirectEdit } from '@/lib/data';
+import CurriculumManagementPanel from '@/components/CurriculumManagementPanel';
 
 interface Props {
   params: Promise<{ chapterSlug: string }>;
@@ -50,6 +51,9 @@ export default async function ChapterPage({ params }: Props) {
   const subject = Array.isArray(chapter.subject) ? chapter.subject[0] : chapter.subject;
   const group = Array.isArray(subject.group) ? subject.group[0] : subject.group;
   const cls = Array.isArray(group.class) ? group.class[0] : group.class;
+  const { user } = await getCurrentUserAndProfile();
+  const isAuthenticated = !!user;
+  const canDirectEdit = user ? await userCanDirectEdit(user.id) : false;
 
   return (
     <div className="page-wrap">
@@ -73,10 +77,24 @@ export default async function ChapterPage({ params }: Props) {
       <section className="card">
         <div className="card-head" style={{ marginBottom: '14px' }}>
           <h2>Topics</h2>
-          <Link href={`/chapter/${chapter.slug}/add-topic`} className="btn btn-secondary">
-            + Add Topic
-          </Link>
         </div>
+
+        <CurriculumManagementPanel
+          targetType="topic"
+          mode="create"
+          parentId={chapter.id}
+          parentIdField="chapter_id"
+          redirectUrl={`/chapter/${chapter.slug}`}
+          canDirectEdit={canDirectEdit}
+          isAuthenticated={isAuthenticated}
+          initialData={{
+            title: '',
+            slug: '',
+            topic_no: chapter.topics.length + 1,
+            summary: ''
+          }}
+        />
+
         {chapter.topics.length === 0 ? (
           <p className="muted">No topics added yet for this chapter.</p>
         ) : (
@@ -92,6 +110,21 @@ export default async function ChapterPage({ params }: Props) {
           </ul>
         )}
       </section>
+
+      <CurriculumManagementPanel
+        targetId={chapter.id}
+        targetType="chapter"
+        mode="edit"
+        redirectUrl={`/browse/${cls.slug}/${group.slug}/${subject.slug}`}
+        canDirectEdit={canDirectEdit}
+        isAuthenticated={isAuthenticated}
+        initialData={{
+          title: chapter.title,
+          slug: chapter.slug,
+          chapter_no: chapter.chapter_no,
+          summary: chapter.summary
+        }}
+      />
     </div>
   );
 }

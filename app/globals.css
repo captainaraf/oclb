@@ -155,6 +155,18 @@ button {
 
 .card {
   padding: 16px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.card ul,
+.card li,
+.card div {
+  overflow-wrap: break-word;
+  word-break: break-word;
+  min-width: 0;
 }
 
 .card-sub {

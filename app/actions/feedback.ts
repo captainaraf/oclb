@@ -27,7 +27,7 @@ async function requireAdminUser() {
   return { supabase, actorId: user.id };
 }
 
-export async function submitProductSuggestion(formData: FormData) {
+export async function submitCommunityFeedback(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -35,12 +35,12 @@ export async function submitProductSuggestion(formData: FormData) {
 
   const title = String(formData.get('title') ?? '').trim();
   const details = String(formData.get('details') ?? '').trim();
-  const suggestionType = String(formData.get('suggestionType') ?? 'feature');
+  const feedbackType = String(formData.get('feedbackType') ?? 'feature');
   const reporterName = String(formData.get('reporterName') ?? '').trim();
   const reporterEmail = String(formData.get('reporterEmail') ?? '').trim();
 
   if (title.length < 5 || details.length < 15) {
-    redirect('/suggest?error=Please+write+a+clear+title+and+details');
+    redirect('/feedback?error=Please+write+a+clear+title+and+details');
   }
 
   const payload = {
@@ -49,30 +49,30 @@ export async function submitProductSuggestion(formData: FormData) {
     reporter_email: reporterEmail || null,
     title,
     details,
-    suggestion_type: suggestionType,
+    feedback_type: feedbackType,
   };
 
-  const { error } = await supabase.from('product_suggestions').insert(payload);
+  const { error } = await supabase.from('community_feedback').insert(payload);
 
   if (error) {
-    redirect(`/suggest?error=${encodeURIComponent(error.message)}`);
+    redirect(`/feedback?error=${encodeURIComponent(error.message)}`);
   }
 
-  revalidatePath('/suggest');
+  revalidatePath('/feedback');
   revalidatePath('/admin');
-  redirect('/suggest?submitted=1');
+  redirect('/feedback?submitted=1');
 }
 
-export async function reviewProductSuggestion(formData: FormData) {
+export async function reviewCommunityFeedback(formData: FormData) {
   const { supabase, actorId } = await requireAdminUser();
 
-  const suggestionId = String(formData.get('suggestionId') ?? '');
+  const feedbackId = String(formData.get('feedbackId') ?? '');
   const status = String(formData.get('status') ?? 'in_review');
   const priority = Number(formData.get('priority') ?? '3');
   const adminNote = String(formData.get('adminNote') ?? '').trim();
 
   const { error } = await supabase
-    .from('product_suggestions')
+    .from('community_feedback')
     .update({
       status,
       priority,
@@ -80,7 +80,7 @@ export async function reviewProductSuggestion(formData: FormData) {
       reviewed_by: actorId,
       reviewed_at: new Date().toISOString(),
     })
-    .eq('id', suggestionId);
+    .eq('id', feedbackId);
 
   if (error) {
     throw new Error(error.message);
@@ -88,13 +88,13 @@ export async function reviewProductSuggestion(formData: FormData) {
 
   await supabase.from('admin_audit_logs').insert({
     actor_id: actorId,
-    action: 'review_product_suggestion',
-    target_table: 'product_suggestions',
-    target_id: suggestionId,
+    action: 'review_community_feedback',
+    target_table: 'community_feedback',
+    target_id: feedbackId,
     note: `Status=${status}; Priority=${priority}`,
   });
 
   revalidatePath('/admin');
-  revalidatePath('/suggest');
-  redirect('/admin#suggestions');
+  revalidatePath('/feedback');
+  redirect('/admin#feedback');
 }

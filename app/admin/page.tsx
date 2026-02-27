@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getAdminDashboardData, getCurrentUserAndProfile } from '@/lib/data';
 import { setUserReputation, updateUserRole, createCurriculumItem } from '@/app/actions/admin';
 import { approveProposal, rejectProposal } from '@/app/actions/article';
-import { reviewProductSuggestion } from '@/app/actions/suggestions';
+import { reviewCommunityFeedback } from '@/app/actions/feedback';
 
 interface UserRow {
   id: string;
@@ -63,24 +63,24 @@ interface ReputationEventRow {
   reason: string;
 }
 
-interface SuggestionUserRef {
+interface FeedbackUserRef {
   id: string;
   full_name: string | null;
   reputation: number;
 }
 
-interface SuggestionRow {
+interface FeedbackRow {
   id: string;
   title: string;
   details: string;
-  suggestion_type: 'feature' | 'improvement' | 'bug' | 'content' | 'other';
+  feedback_type: 'feature' | 'improvement' | 'bug' | 'content' | 'other';
   status: 'open' | 'in_review' | 'planned' | 'completed' | 'rejected';
   priority: number;
   admin_note: string | null;
   created_at: string;
   reporter_name: string | null;
   reporter_email: string | null;
-  user: SuggestionUserRef | SuggestionUserRef[] | null;
+  user: FeedbackUserRef | FeedbackUserRef[] | null;
 }
 
 export default async function AdminPage() {
@@ -88,7 +88,7 @@ export default async function AdminPage() {
   if (!user) redirect('/auth/signin?next=/admin');
   if (!profile || (profile.role !== 'admin' && profile.role !== 'moderator')) redirect('/');
 
-  const { users, pendingProposals, recentEvents, classes, groups, subjects, chapters, suggestions } = await getAdminDashboardData();
+  const { users, pendingProposals, recentEvents, classes, groups, subjects, chapters, feedback } = await getAdminDashboardData();
 
   return (
     <div className="page-wrap">
@@ -98,19 +98,32 @@ export default async function AdminPage() {
       <section className="card">
         <h2>Pending Proposals</h2>
         {pendingProposals.length === 0 && <p className="muted">No pending proposals.</p>}
-        {(pendingProposals as ProposalRow[]).map((proposal) => {
+        {(pendingProposals as any[]).map((proposal) => {
           const proposer = Array.isArray(proposal.proposer) ? proposal.proposer[0] : proposal.proposer;
           const topic = Array.isArray(proposal.topic) ? proposal.topic[0] : proposal.topic;
-          const chapter = Array.isArray(topic?.chapter) ? topic.chapter[0] : topic?.chapter;
+          const chapter = Array.isArray(proposal.chapter) ? proposal.chapter[0] : proposal.chapter;
+          const topicChapter = Array.isArray(topic?.chapter) ? topic.chapter[0] : topic?.chapter;
+
           return (
             <article key={proposal.id} className="proposal-item">
               <p>
-                <strong>{proposal.action_type}</strong> by {proposer?.full_name ?? 'User'} (rep {proposer?.reputation ?? 0})
+                <strong>{proposal.target_type} {proposal.action_type}</strong> by {proposer?.full_name ?? 'User'} (rep {proposer?.reputation ?? 0})
               </p>
               <p>{proposal.reason ?? 'No reason provided.'}</p>
-              <p className="muted">
-                Topic: {topic?.title ?? 'No topic linked'} {chapter ? `• Chapter: ${chapter.title}` : ''}
-              </p>
+              <div className="muted small">
+                {proposal.target_type === 'article' && (
+                  <p>Topic: {topic?.title ?? 'No topic linked'} {topicChapter ? `• Chapter: ${topicChapter.title}` : ''}</p>
+                )}
+                {proposal.target_type === 'topic' && (
+                  <p>Topic: {topic?.title || 'New Topic'} {proposal.topic_id ? '' : '(Creation)'}</p>
+                )}
+                {proposal.target_type === 'chapter' && (
+                  <p>Chapter: {chapter?.title || 'New Chapter'} {proposal.chapter_id ? '' : '(Creation)'}</p>
+                )}
+                {['group', 'subject'].includes(proposal.target_type) && (
+                  <p>Metadata change for {proposal.target_type}</p>
+                )}
+              </div>
               <div className="proposal-actions">
                 <form action={approveProposal}>
                   <input type="hidden" name="proposalId" value={proposal.id} />
@@ -135,23 +148,23 @@ export default async function AdminPage() {
       </section>
 
       <section className="card">
-        <h2 id="suggestions">Product Suggestions</h2>
-        {(suggestions as SuggestionRow[]).length === 0 && <p className="muted">No suggestions submitted yet.</p>}
-        {(suggestions as SuggestionRow[]).map((item) => {
-          const suggestionUser = Array.isArray(item.user) ? item.user[0] : item.user;
+        <h2 id="feedback">Community Feedback</h2>
+        {(feedback as FeedbackRow[]).length === 0 && <p className="muted">No feedback submitted yet.</p>}
+        {(feedback as FeedbackRow[]).map((item) => {
+          const feedbackUser = Array.isArray(item.user) ? item.user[0] : item.user;
           return (
             <article key={item.id} className="proposal-item">
               <p>
-                <strong>{item.title}</strong> • {item.suggestion_type} • status: {item.status} • priority: {item.priority}
+                <strong>{item.title}</strong> • {item.feedback_type} • status: {item.status} • priority: {item.priority}
               </p>
               <p>{item.details}</p>
               <p className="muted">
-                Submitted: {new Date(item.created_at).toLocaleString()} • reporter: {suggestionUser?.full_name ?? item.reporter_name ?? 'Anonymous'}{' '}
-                {suggestionUser ? `(rep ${suggestionUser.reputation})` : ''}
+                Submitted: {new Date(item.created_at).toLocaleString()} • reporter: {feedbackUser?.full_name ?? item.reporter_name ?? 'Anonymous'}{' '}
+                {feedbackUser ? `(rep ${feedbackUser.reputation})` : ''}
                 {item.reporter_email ? ` • ${item.reporter_email}` : ''}
               </p>
-              <form action={reviewProductSuggestion} className="inline-form wrap">
-                <input type="hidden" name="suggestionId" value={item.id} />
+              <form action={reviewCommunityFeedback} className="inline-form wrap">
+                <input type="hidden" name="feedbackId" value={item.id} />
                 <select name="status" defaultValue={item.status}>
                   <option value="open">open</option>
                   <option value="in_review">in_review</option>
@@ -168,7 +181,7 @@ export default async function AdminPage() {
                 </select>
                 <input name="adminNote" defaultValue={item.admin_note ?? ''} placeholder="Admin note" />
                 <button className="btn btn-secondary" type="submit">
-                  Update Suggestion
+                  Update Feedback
                 </button>
               </form>
             </article>

@@ -22,7 +22,7 @@ export default async function SiteHeader() {
           <form action="/search" method="GET" className="header-search">
             <input name="q" placeholder="Search..." aria-label="Search" />
           </form>
-          <Link href="/suggest">Suggest</Link>
+          <Link href="/feedback">Contact & Feedback</Link>
           <Link href="/problem-solver">Problem Solver</Link>
           <Link href="/recommend-topic">Learning Path</Link>
           <Link href="/reputation">Reputation</Link>
